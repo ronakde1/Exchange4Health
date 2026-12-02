@@ -1,0 +1,560 @@
+{
+  "candidates": [
+    {
+      "payer_id": "PY03",
+      "denial_code": "D10",
+      "rule_statement": "Summit (PY03) appears to have adopted a contract amendment 3 requiring services to be billed in whole hours, i.e. units must be a multiple of 4 (15-minute units). Claims whose units are not a multiple of 4 are denied. This is not in the handbook (section 9.5 only says contract-specific requirements may apply), so it is likely a contract-level rule that may not apply to every agency.",
+      "machine_check": "payer_id == 'PY03' and date_of_service >= '2026-07-01' and units % 4 != 0 => deny (D10)",
+      "effective_from": "2026-07-01 (approximate). Paid PY03 claims in June include non-multiples of 4 (13 mod 1, 59 mod 2, 11 mod 3), but every paid claim in Jul, Aug and Sep (413 claims) has units % 4 == 0. The earliest unexplained denial is 2026-07-04, so the exact start is somewhere between 2026-07-01 and 2026-07-04. Confirm against amendment 3 text.",
+      "evidence": "Across the three D10 and D99 groups carrying amendment-3 remarks (18 denials), none has units % 4 == 0; all are 1, 2 or 3 mod 4. Paid claims for PY03 from July onward are 100% multiples of 4 (175 in Jul, 155 in Aug, 83 in Sep), while June paid claims were mixed, a clear step change. Payer remarks explicitly cite amendment 3 and hourly increments or whole hours. The pattern holds across all three services (T1019, T1005, S5125) and 2-7 agencies per group.",
+      "counter_evidence": "No paid PY03 claim with non-multiple-of-4 units exists from July onward, so there are no direct counterexamples. However, the amendment text is not in the supplied documents, so the exact rule is inferred. The remarks say 'whole hours' but the data only confirms multiples of 4 units. Also uncertain whether the amendment applies to all agencies or only some; sample sizes per agency are small. Remarks mention 'D10' vs 'D99' inconsistently (see below). The earliest denials (2026-07-04 to 07-12) predate the August dates in the 'services must be billed in whole hours' D10 group (from 08-05/08-06), so the effective date may differ by agency or amendment signing date.",
+      "confidence": "high",
+      "recommendation": "encode_rule"
+    },
+    {
+      "payer_id": "PY03",
+      "denial_code": "D99",
+      "rule_statement": "Same rule as the PY03 D10 amendment-3 whole-hours rule, but reported under D99 with the remarks 'Contract amendment 3: services must be billed in whole hours' (3 claims) and 'Units not billable per amendment 3 (hourly increments)' (3 claims). These are the same rule reported under an inconsistent code and should be folded into the rule above.",
+      "machine_check": "payer_id == 'PY03' and date_of_service >= '2026-07-01' and units % 4 != 0 => deny (report as D10 expected; payer may return D99)",
+      "effective_from": "2026-07-01 (approximate); D99 samples span 2026-07-04 to 2026-09-13.",
+      "evidence": "All 6 claims in these two D99 groups have units % 4 in {1, 2, 3} (none are 0), and the remarks cite amendment 3. They match the D10 groups on remark text, units distribution and period.",
+      "counter_evidence": "Only 6 claims; the code inconsistency suggests payer-side processing differences, and the engine's expected code (D10) may mismatch the payer's reported code (D99) when reconciling.",
+      "confidence": "high",
+      "recommendation": "encode_rule"
+    },
+    {
+      "payer_id": "PY03",
+      "denial_code": "D99",
+      "rule_statement": "Residual PY03 D99 groups with remarks 'Under review - see payer correspondence' (7 claims) and 'Denied - contact payer' (4 claims) show only units that are multiples of 4 (plus one 7-unit and one 8-unit... see below) and no discernible deterministic pattern. They look like payer-side manual review.",
+      "machine_check": "none identified",
+      "effective_from": "n/a",
+      "evidence": "Units are mostly multiples of 4 (6 of 7 and 3 of 4), which is consistent with the paid population after July, so they do not violate the whole-hours rule. Dates span June to September, services are mixed, and 3-5 agencies are involved with no clear distinguishing field.",
+      "counter_evidence": "One claim in the 'Under review' group has 7 units (3 mod 4), which would fall under the whole-hours rule if on or after July. Others in the group may be explained by authorization balance, EVV or other fields not in this summary.",
+      "confidence": "medium",
+      "recommendation": "not_a_rule"
+    },
+    {
+      "payer_id": "PY01",
+      "denial_code": "D99",
+      "rule_statement": "No deterministic rule is evident for Northwind (PY01) D99 denials with remarks 'Denied - contact payer' (11) and 'Under review - see payer correspondence' (7). Units mod 4 distributions mirror the paid population, services and agencies are mixed and the dates are spread across the period. These look like manual review or issues not visible in the summary data.",
+      "machine_check": "none identified",
+      "effective_from": "n/a",
+      "evidence": "Unit-remainder distributions resemble paid claims (mostly 0 and 2 mod 4). Services and agencies are diverse. No date clustering.",
+      "counter_evidence": "The 'Denied - contact payer' group runs to 2026-09-09 and includes 11 claims, so a hidden pattern (e.g. the 45-day timely filing change from 1 Aug, 8-minute rule edge cases, or authorization or EVV mismatches) cannot be excluded from the summary alone. A date-of-service or submission-lag check on raw claims would be worthwhile.",
+      "confidence": "medium",
+      "recommendation": "not_a_rule"
+    },
+    {
+      "payer_id": "PY02",
+      "denial_code": "D99",
+      "rule_statement": "No deterministic rule is evident for Harbor (PY02) D99 denials with remarks 'Denied - contact payer' (9) and 'Under review - see payer correspondence' (8). Unit distributions match paid claims, services are mixed, and dates are spread from June to September. They look like manual review.",
+      "machine_check": "none identified",
+      "effective_from": "n/a",
+      "evidence": "Unit remainders resemble the paid population. No concentration by service or date. Remarks indicate review or contact payer rather than a rule.",
+      "counter_evidence": "The weekend U3 modifier notice (effective 2026-09-01) is a possible cause for the few September claims, but the date ranges extend well before September and the engine presumably handles modifiers, so it explains at most a small subset. Several claims in the sample have 7 units or 9 units, which are not whole 15-minute multiples of verified time and may involve EVV or unit-rounding issues. The summary does not include modifier or day-of-week fields. Recommend checking raw claims for weekend T1019 claims with U2 after 1 Sept.",
+      "confidence": "low",
+      "recommendation": "investigate"
+    }
+  ],
+  "summary": "One clear missing rule: Summit (PY03) contract amendment 3 requires whole-hour billing (units % 4 == 0) from roughly 1 July 2026. All paid PY03 claims from July onward (413) are multiples of 4, while June paid claims were mixed, and all 24 amendment-3-remark denials have non-multiple units. 6 of those are reported as D99 instead of D10, so the same rule appears under inconsistent codes. Exact effective date (1-4 July) and agency scope need confirmation against the amendment text. The remaining PY01, PY02 and residual PY03 D99 groups show no pattern in the available fields and look like manual review. For PY02 the September weekend-modifier change and odd-unit claims merit a raw-claim check, so that group is marked investigate with low confidence. Human review is needed before encoding.",
+  "model": "claude-sonnet-5-5",
+  "status": "PENDING HUMAN REVIEW - not applied to engine",
+  "discovery_window": "claims submitted before 2026-10-01",
+  "input_groups": [
+    {
+      "payer_id": "PY01",
+      "reported_code": "D99",
+      "remark": "Denied - contact payer",
+      "n_unexplained": 11,
+      "date_of_service_range": [
+        "2026-06-03",
+        "2026-09-09"
+      ],
+      "services": {
+        "T1019": 5,
+        "T1005": 3,
+        "S5125": 3
+      },
+      "agencies": 8,
+      "units_mod_4": {
+        "2": 4,
+        "0": 6,
+        "1": 1
+      },
+      "units_sample": [
+        6,
+        6,
+        8,
+        9,
+        14,
+        16,
+        24,
+        30,
+        32,
+        36,
+        36
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "2": 72,
+          "0": 96,
+          "1": 10,
+          "3": 12
+        },
+        "7": {
+          "0": 109,
+          "2": 68,
+          "1": 7,
+          "3": 12
+        },
+        "8": {
+          "0": 121,
+          "2": 70,
+          "1": 17,
+          "3": 21
+        },
+        "9": {
+          "0": 64,
+          "1": 11,
+          "3": 8,
+          "2": 33
+        }
+      }
+    },
+    {
+      "payer_id": "PY02",
+      "reported_code": "D99",
+      "remark": "Denied - contact payer",
+      "n_unexplained": 9,
+      "date_of_service_range": [
+        "2026-06-12",
+        "2026-09-14"
+      ],
+      "services": {
+        "S5125": 3,
+        "T1005": 4,
+        "T1019": 2
+      },
+      "agencies": 7,
+      "units_mod_4": {
+        "0": 5,
+        "2": 2,
+        "3": 1,
+        "1": 1
+      },
+      "units_sample": [
+        7,
+        9,
+        12,
+        14,
+        24,
+        24,
+        28,
+        30,
+        32
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "2": 89,
+          "0": 106,
+          "1": 12,
+          "3": 17
+        },
+        "7": {
+          "0": 110,
+          "2": 61,
+          "1": 22,
+          "3": 14
+        },
+        "8": {
+          "0": 113,
+          "2": 72,
+          "1": 8,
+          "3": 14
+        },
+        "9": {
+          "0": 42,
+          "2": 43,
+          "3": 7,
+          "1": 2
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D10",
+      "remark": "Units not billable per amendment 3 (hourly increments)",
+      "n_unexplained": 9,
+      "date_of_service_range": [
+        "2026-07-06",
+        "2026-09-01"
+      ],
+      "services": {
+        "T1019": 5,
+        "T1005": 3,
+        "S5125": 1
+      },
+      "agencies": 7,
+      "units_mod_4": {
+        "2": 7,
+        "1": 2
+      },
+      "units_sample": [
+        6,
+        9,
+        9,
+        10,
+        18,
+        18,
+        18,
+        30,
+        30
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    },
+    {
+      "payer_id": "PY02",
+      "reported_code": "D99",
+      "remark": "Under review - see payer correspondence",
+      "n_unexplained": 8,
+      "date_of_service_range": [
+        "2026-06-06",
+        "2026-09-07"
+      ],
+      "services": {
+        "S5125": 5,
+        "T1019": 2,
+        "T1005": 1
+      },
+      "agencies": 5,
+      "units_mod_4": {
+        "0": 4,
+        "3": 2,
+        "2": 2
+      },
+      "units_sample": [
+        7,
+        7,
+        10,
+        20,
+        20,
+        24,
+        28,
+        30
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "2": 89,
+          "0": 106,
+          "1": 12,
+          "3": 17
+        },
+        "7": {
+          "0": 110,
+          "2": 61,
+          "1": 22,
+          "3": 14
+        },
+        "8": {
+          "0": 113,
+          "2": 72,
+          "1": 8,
+          "3": 14
+        },
+        "9": {
+          "0": 42,
+          "2": 43,
+          "3": 7,
+          "1": 2
+        }
+      }
+    },
+    {
+      "payer_id": "PY01",
+      "reported_code": "D99",
+      "remark": "Under review - see payer correspondence",
+      "n_unexplained": 7,
+      "date_of_service_range": [
+        "2026-06-12",
+        "2026-08-25"
+      ],
+      "services": {
+        "T1019": 2,
+        "T1005": 5
+      },
+      "agencies": 6,
+      "units_mod_4": {
+        "0": 5,
+        "2": 2
+      },
+      "units_sample": [
+        6,
+        12,
+        12,
+        16,
+        18,
+        32,
+        32
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "2": 72,
+          "0": 96,
+          "1": 10,
+          "3": 12
+        },
+        "7": {
+          "0": 109,
+          "2": 68,
+          "1": 7,
+          "3": 12
+        },
+        "8": {
+          "0": 121,
+          "2": 70,
+          "1": 17,
+          "3": 21
+        },
+        "9": {
+          "0": 64,
+          "1": 11,
+          "3": 8,
+          "2": 33
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D99",
+      "remark": "Under review - see payer correspondence",
+      "n_unexplained": 7,
+      "date_of_service_range": [
+        "2026-06-09",
+        "2026-09-20"
+      ],
+      "services": {
+        "S5125": 2,
+        "T1005": 5
+      },
+      "agencies": 5,
+      "units_mod_4": {
+        "0": 6,
+        "3": 1
+      },
+      "units_sample": [
+        7,
+        8,
+        12,
+        16,
+        16,
+        20,
+        24
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D10",
+      "remark": "Contract amendment 3: services must be billed in whole hours",
+      "n_unexplained": 6,
+      "date_of_service_range": [
+        "2026-08-06",
+        "2026-09-07"
+      ],
+      "services": {
+        "S5125": 2,
+        "T1019": 2,
+        "T1005": 2
+      },
+      "agencies": 5,
+      "units_mod_4": {
+        "2": 4,
+        "1": 2
+      },
+      "units_sample": [
+        9,
+        9,
+        18,
+        18,
+        18,
+        30
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D99",
+      "remark": "Denied - contact payer",
+      "n_unexplained": 4,
+      "date_of_service_range": [
+        "2026-06-07",
+        "2026-09-05"
+      ],
+      "services": {
+        "T1005": 2,
+        "S5125": 1,
+        "T1019": 1
+      },
+      "agencies": 3,
+      "units_mod_4": {
+        "0": 3,
+        "2": 1
+      },
+      "units_sample": [
+        12,
+        16,
+        20,
+        30
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D99",
+      "remark": "Contract amendment 3: services must be billed in whole hours",
+      "n_unexplained": 3,
+      "date_of_service_range": [
+        "2026-08-05",
+        "2026-09-13"
+      ],
+      "services": {
+        "T1005": 1,
+        "T1019": 1,
+        "S5125": 1
+      },
+      "agencies": 3,
+      "units_mod_4": {
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "units_sample": [
+        7,
+        9,
+        10
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    },
+    {
+      "payer_id": "PY03",
+      "reported_code": "D99",
+      "remark": "Units not billable per amendment 3 (hourly increments)",
+      "n_unexplained": 3,
+      "date_of_service_range": [
+        "2026-07-04",
+        "2026-07-12"
+      ],
+      "services": {
+        "S5125": 2,
+        "T1005": 1
+      },
+      "agencies": 2,
+      "units_mod_4": {
+        "2": 2,
+        "1": 1
+      },
+      "units_sample": [
+        6,
+        9,
+        14
+      ],
+      "same_payer_paid_claims_units_mod_4_by_month": {
+        "6": {
+          "0": 69,
+          "2": 59,
+          "1": 13,
+          "3": 11
+        },
+        "7": {
+          "0": 175
+        },
+        "8": {
+          "0": 155
+        },
+        "9": {
+          "0": 83
+        }
+      }
+    }
+  ]
+}

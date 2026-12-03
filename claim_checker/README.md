@@ -51,7 +51,7 @@ Prototype for the Exchange4Health case study. It checks every claim **before** i
 
 For comparison, predicting "paid" for every claim scores 64.5%, and the documented rules alone (without the AI-found Summit rule) score 97.2%.
 
-For the 546 pending claims, 377 are predicted paid and 169 denied (`output/predictions.csv`). Of the 377 predicted paid, 154 share an authorization or member-day with an earlier undecided claim. 3 of those would be denied if the undecided claims went the other way, so they go to REVIEW; the other 151 stay paid in every scenario and remain READY with an informational flag. There are 126 automated tests, and the engine runs at about 95-200k claims/s with linear scaling.
+For the 546 pending claims, 377 are predicted paid and 169 denied (`output/predictions.csv`). Of the 377 predicted paid, 154 share an authorization or member-day with an earlier undecided claim. 3 of those would be denied if the undecided claims went the other way, so they go to REVIEW; the other 151 stay paid in every scenario and remain READY with an informational flag. There are 127 automated tests, and the engine runs at about 95-200k claims/s with linear scaling.
 
 ## Files
 
@@ -62,12 +62,12 @@ For the 546 pending claims, 377 are predicted paid and 169 denied (`output/predi
 | `export_html.py` | Self-contained offline review page |
 | `predict.py` | Predictions + review queue with routing (READY / AUTO-FIX / HOLD / STOP / ESCALATE) |
 | `ai_assist.py` | AI rule discovery (Sonnet 5.5): proposes missing payer rules for a person to approve |
-| `app.py` | Flask review UI: queue, claim detail with approve/override (logged), rule-proposal approval |
+| `app.py` | Flask review UI: queue, claim detail with approve/override (logged), current rule set, rule-proposal approval |
 | `tests/` | Test suite (see below) |
 | `benchmark.py` | Performance benchmark |
 | `docs/` | Design sketch |
 
-## Tests (126, about 9 s, no network or API cost)
+## Tests (127, about 9 s, no network or API cost)
 
 | File | What it shows |
 |---|---|
@@ -78,7 +78,7 @@ For the 546 pending claims, 377 are predicted paid and 169 denied (`output/predi
 | `test_routing.py` | Most-severe routing; evidence/auth/duplicate/write-off never auto-fixed |
 | `test_pipeline.py` | Output contract for `predictions.csv`, determinism, **back-test accuracy gates**, AI-found rule adds value |
 | `test_ai_guardrails.py` | AI rule discovery with a fake Claude client: only writes proposals, only reads pre-cutoff claims, handles refusals, can't change the engine; per-claim AI text is gone |
-| `test_app.py` | Pages render, 404/400 on bad input, overrides need a comment, decisions logged, HTML escaped |
+| `test_app.py` | Pages render, 404/400 on bad input, overrides need a comment, decisions logged, HTML escaped, rule set page matches the engine |
 | `test_validation.py` | **Leakage test**, frozen precedence equals what learning on pre-cutoff data produces, out-of-time accuracy gates, per-payer order beats a single order |
 | `test_flags.py` | Dependency on pending claims and the worst-case "could flip" check (READY only if the result holds either way), multiple rules, provisional rule, bad correction references; flags never change the prediction |
 | `test_export_html.py` | All 546 claims, no external assets, script-injection safe, no AI-written text |
@@ -139,14 +139,14 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-Then go to http://127.0.0.1:8050. To use a different port, run `PORT=8060 .venv/bin/python app.py`. Approvals and overrides are written to `output/decisions.csv`, and rule approvals to `output/rule_decisions.csv`. The app does not need an API key.
+Then go to http://127.0.0.1:8050. To use a different port, run `PORT=8060 .venv/bin/python app.py`. Approvals and overrides are written to `output/decisions.csv`, and rule approvals to `output/rule_decisions.csv`. The **Rule set** tab shows every rule the engine applies, its source, the payer settings and which code each payer reports first. The app does not need an API key.
 
 **No install?** Open `output/claim_review.html` in a browser. It is a read-only copy of the review queue.
 
 **3. Check and regenerate the results (optional)**
 
 ```bash
-.venv/bin/python -m pytest tests     # 126 tests, about 9 s, no API calls
+.venv/bin/python -m pytest tests     # 127 tests, about 9 s, no API calls
 .venv/bin/python evaluate.py         # back-test -> output/backtest_summary.txt
 .venv/bin/python predict.py          # output/predictions.csv + output/review_queue.csv
 .venv/bin/python export_html.py      # rebuilds output/claim_review.html

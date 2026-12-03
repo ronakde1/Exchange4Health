@@ -15,7 +15,7 @@ def client(tmp_path, monkeypatch):
 
 
 def test_pages_render(client):
-    for url in ["/", "/?route=STOP", "/?route=READY", "/claim/C021703", "/claim/C018960", "/rules"]:
+    for url in ["/", "/?route=STOP", "/?route=READY", "/claim/C021703", "/claim/C018960", "/rules", "/ruleset"]:
         assert client.get(url).status_code == 200, url
 
 
@@ -96,3 +96,13 @@ def test_claim_pages_contain_no_ai_written_text(client):
         assert "AI explanation" not in html and "claude-haiku" not in html
         assert "Source:" in html or "All payer rules pass" in html
     assert not hasattr(A, "NOTES")
+
+
+def test_ruleset_reflects_engine(client):
+    import engine as E
+    html = client.get("/ruleset").get_data(as_text=True)
+    assert all(code in html for code in E.RULE_SOURCES)
+    assert "Provisional" in html and "D99" in html
+    assert f"{E.PY02_DAILY_MAX} paid units per member per day" in html
+    assert "30 days; 45 days for dates of service from 1 Aug 2026" in html and "60 days" in html
+    assert " &gt; ".join(E.PRECEDENCE_BY_PAYER["PY03"]) in html

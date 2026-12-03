@@ -2,17 +2,20 @@
 
   /            dashboard: back-test accuracy, queue summary, filterable review queue
   /claim/<id>  every rule hit with its fix and source, flags, approve / override (logged)
+  /ruleset     the rule set the engine currently applies (read-only, read from engine.py)
   /rules       AI-proposed rules awaiting human approval
 
 Run:  python app.py   then open http://127.0.0.1:8050  (PORT=... to change; 5000 clashes with macOS AirPlay)
 """
 import csv
 import json
+import re
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Flask, abort, redirect, render_template_string, request, url_for
 
+import engine
 import evaluate
 from engine import DATA, FLAG_TEXT, OUT, RULE_SOURCES, load_claims, simulate
 from predict import SEVERITY, route_for
@@ -188,7 +191,7 @@ button.danger{background:#fff;color:#b42318;border-color:#f1b5b0}button.danger:h
 </style></head><body>
 <div class=top><div class=in>
  <div class=brand><div class=logo>✓</div><div>Claim Check<small>Pre-submission review · Exchange4Health</small></div></div>
- <nav class=nav><a href="/" class="{{ 'on' if active == 'queue' }}">Review queue</a><a href="/rules" class="{{ 'on' if active == 'rules' }}">Rule suggestions</a></nav>
+ <nav class=nav><a href="/" class="{{ 'on' if active == 'queue' }}">Review queue</a><a href="/ruleset" class="{{ 'on' if active == 'ruleset' }}">Rule set</a><a href="/rules" class="{{ 'on' if active == 'rules' }}">Rule suggestions</a></nav>
  <div class=meta><span>{{ nclaims }} claims · 3 payers</span><span class=user><span class=av>BT</span>Billing team</span></div>
 </div></div>
 <main>{{ body|safe }}</main></body></html>"""
@@ -352,6 +355,82 @@ def claim(cid):
 </div>
 """, c=c, code=code, v=v, g=g, route=route_for(v, flags), action=route_for(v, flags).split(" - ", 1)[-1], err=request.args.get("err"), dec=dec,
        flags=flags, flag_text=FLAG_TEXT, sources=RULE_SOURCES, title=cid)
+
+
+def denial_meanings():
+    rows = re.findall(r"^\|\s*(D\d\d)\s*\|\s*(.+?)\s*\|\s*$", (DATA / "denial_codes.md").read_text(), re.M)
+    return dict(rows)
+
+
+def payer_parameters():
+    """Every payer-specific setting, computed by calling the engine so the page can't drift from it."""
+    def filing(p):
+        before, after = engine.timely_limit(p, date(2026, 7, 31)), engine.timely_limit(p, date(2026, 8, 1))
+        if before is None:
+            return "No limit (in-state HCBS; assumed for all Harbor claims)"
+        return f"{before} days" if before == after else f"{before} days; {after} days for dates of service from 1 Aug 2026"
+
+    def rounding(p):
+        if engine.evv_units(p, 23) == 2:
+            return f"8-minute rule: a final 8+ minutes counts as a unit (23 min = 2 units, 22 min = {engine.evv_units(p, 22)} unit)"
+        return f"Complete 15-minute units only (29 min = {engine.evv_units(p, 29)} unit)"
+
+    def modifier(p):
+        wk, we = engine.required_modifier(p, "T1019", date(2026, 9, 2)), engine.required_modifier(p, "T1019", date(2026, 9, 5))
+        if not wk:
+            return "None required"
+        return f"T1019 must carry {wk}; weekend T1019 from 1 Sep 2026 must carry {we}" if we != wk else f"T1019 must carry {wk}"
+
+    rows = []
+    for p, name in engine.PAYER_NAMES.items():
+        extra = "None"
+        if p == "PY03" and engine.LEARNED_RULES_ENABLED:
+            extra = (f"Amendment 3 (provisional): units must be whole hours (a multiple of 4) "
+                     f"for dates of service from {engine.PY03_AMENDMENT3_START:%-d %b %Y}")
+        rows.append({"payer": p, "name": name, "filing": filing(p), "rounding": rounding(p), "modifier": modifier(p),
+                     "daily": f"{engine.PY02_DAILY_MAX} paid units per member per day, all services" if p == "PY02" else "None",
+                     "extra": extra, "precedence": engine.PRECEDENCE_BY_PAYER.get(p, engine.DEFAULT_PRECEDENCE)})
+    return rows
+
+
+@app.route("/ruleset")
+def ruleset():
+    reported = Counter(RES[c["claim_id"]][0] for c in PENDING if RES[c["claim_id"]][0])
+    hits = Counter(k for c in PENDING for k in RES[c["claim_id"]][1])
+    meaning = denial_meanings()
+    rules = [{"code": k, "meaning": meaning.get(k, ""), "source": src, "provisional": src.startswith("PROVISIONAL"),
+              "reported": reported[k], "hits": hits[k]} for k, src in sorted(RULE_SOURCES.items())]
+    return page("""
+<div class=pagehead><div><h1>Rule set</h1>
+<p class=sub>The rules the engine applies to every claim right now, read directly from the code. This page is read-only: a rule only changes after it is written into the engine and passes the tests.</p></div></div>
+
+<div class="card tablecard">
+ <div class=tbar><span><b>Denial rules</b> · {{ rules|length }} checked automatically</span><span>Counts are for the {{ total }} pending claims</span></div>
+ <table><thead><tr><th>Code</th><th>Rule</th><th>Source</th><th>Status</th><th class=num>Reported</th><th class=num>All hits</th></tr></thead><tbody>
+ {% for r in rules %}<tr style="cursor:default"><td><span class="pill code">{{ r.code }}</span></td><td>{{ r.meaning }}</td><td class=small>{{ r.source }}</td>
+  <td class=nw>{% if r.provisional %}<span class="pill dec neg">Provisional</span>{% else %}<span class="pill dec pos">Documented</span>{% endif %}</td>
+  <td class=num title="Claims where this is the code the payer will report">{{ r.reported }}</td><td class=num>{{ r.hits }}</td></tr>{% endfor %}
+ <tr style="cursor:default"><td><span class="pill code">D99</span></td><td>{{ d99 }}</td><td class=small>Payer manual review</td><td class=nw><span class=chip>Not predictable</span></td><td class=num>–</td><td class=num>–</td></tr>
+ </tbody></table>
+</div>
+
+<div class="card tablecard" style="margin-top:16px">
+ <div class=tbar><span><b>Payer settings</b></span><span>Computed by calling the engine</span></div>
+ <table><thead><tr><th></th>{% for p in payers %}<th>{{ p.name }} ({{ p.payer }})</th>{% endfor %}</tr></thead><tbody>
+ {% for label, key in [('Timely filing','filing'),('EVV rounding','rounding'),('Modifier','modifier'),('Daily maximum','daily'),('Contract rules','extra')] %}
+ <tr style="cursor:default"><th style="position:static">{{ label }}</th>{% for p in payers %}<td>{{ p[key] }}</td>{% endfor %}</tr>{% endfor %}
+ <tr style="cursor:default"><th style="position:static">Code reported first</th>{% for p in payers %}<td class=mono>{{ p.precedence|join(' > ') }}</td>{% endfor %}</tr>
+ </tbody></table>
+</div>
+
+<div class="card note" style="margin-top:16px">
+ <b>Applied to all payers:</b> only verified EVV time counts; a visit belongs to its clock-in date and same-day visits for the same patient and service are added together.
+ Paid claims draw down authorization units (and Harbor's daily maximum) in submission order, with claim ID breaking same-day ties.
+ A frequency-1 claim for the same payer, patient, service and date as an earlier claim is a duplicate; frequency-7 corrections are not.
+ When a claim breaks several rules the payer reports one code, chosen by the per-payer order above (learned from claims submitted before {{ cutoff }}).
+</div>
+""", rules=rules, payers=payer_parameters(), total=len(PENDING), d99=meaning.get("D99", ""),
+        cutoff=f"{engine.VALIDATION_CUTOFF:%-d %b %Y}", title="Rule set", active="ruleset")
 
 
 @app.route("/rules", methods=["GET", "POST"])

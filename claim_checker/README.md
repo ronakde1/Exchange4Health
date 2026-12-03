@@ -141,7 +141,7 @@ python3 -m venv .venv
 
 Then go to http://127.0.0.1:8050. To use a different port, run `PORT=8060 .venv/bin/python app.py`. Approvals and overrides are written to `output/decisions.csv`, and rule approvals to `output/rule_decisions.csv`. The app does not need an API key.
 
-**No install?** Open `output/claim_review.html` (also included as `6_offline_claim_review.html` in the submission root) in a browser. It is a read-only copy of the review queue.
+**No install?** Open `output/claim_review.html` in a browser. It is a read-only copy of the review queue.
 
 **3. Check and regenerate the results (optional)**
 
